@@ -117,7 +117,7 @@ void setup() {
   display.sendBuffer();
 
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
-  if (!bmp.begin(0x76)) Serial.println("BMP280 meldet sich nicht (0x76)");
+  if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");
 
   // ---------- ins WLAN ----------
   WiFi.mode(WIFI_STA);
