@@ -4,7 +4,6 @@
 #include <Adafruit_BMP280.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include "zugangsdaten.h"
 
 U8G2_SSD1306_64X48_ER_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE);
 Adafruit_AHTX0  aht;
@@ -23,7 +22,7 @@ const int TASTER_ROT     = 4;   // zurueck zur ersten Seite
 
 int menuIndex    = 0;
 int letzterIndex = -1;
-const int ANZAHL_MENUSEITEN = 4; // 0: Temp, 1: Feuchte, 2: Druck, 3: Nachricht[span_1](start_span)[span_1](end_span)
+const int ANZAHL_MENUSEITEN = 4; // 0: Temp, 1: Feuchte, 2: Druck, 3: Nachricht
 
 String empfangeneNachricht = "";
 
@@ -38,7 +37,7 @@ void messen() {
   druck = bmp.readPressure() / 100.0F;
 }
 
-// Hilfsfunktion: Nachricht auf Display ausgeben (~10 Zeichen pro Zeile bei 6x10 auf 64 px Breite)[span_2](start_span)[span_2](end_span)
+// Hilfsfunktion: Nachricht auf Display ausgeben (~10 Zeichen pro Zeile bei 6x10 auf 64 px Breite)
 void zeichneNachrichtAufDisplay(const String& msg) {
   display.setFont(u8g2_font_6x10_tf);
   int y = 21;
@@ -87,21 +86,15 @@ void zeigeAufDisplay() {
 
   display.setFont(u8g2_font_4x6_tf);   // kleine Schrift, damit die Adresse passt
   display.setCursor(0, 46);
-  if (WiFi.status() == WL_CONNECTED) {
-    display.print(WiFi.localIP());
-  } else {
-    display.print("kein WLAN");
-  }
+  display.print(WiFi.softAPIP());
   display.sendBuffer();
 }
 
-// ---------- Ausgabe 2: Webseite ----------
+// ---------- Ausgabe 2: Webseite Startseite ----------
 void sendeSeite() {
   String seite = "<!DOCTYPE html><html><head>";
   seite += "<meta charset='utf-8'>";
   seite += "<meta name='viewport' content='width=device-width'>";
-  // Hinweis aus Aufgabe 2: Falls beim Tippen Text verloren geht, refresh entfernen[span_4](start_span)[span_4](end_span)
-  seite += "<meta http-equiv='refresh' content='10'>";
   seite += "<title>IniK-Box</title></head><body>";
   seite += "<h1>Meine IniK-Box</h1>";
   seite += "<p>Aktive Seite: " + String(menuIndex + 1) + " / " + String(ANZAHL_MENUSEITEN) + "</p>";
@@ -118,7 +111,29 @@ void sendeSeite() {
     seite += "<p>Aktuelle Nachricht: " + empfangeneNachricht + "</p>";
   }
 
-  seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a></p>";
+  seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a> | <a href='/ueber'>&Uuml;ber diese Box</a></p>";
+  seite += "</body></html>";
+  server.send(200, "text/html", seite);
+}
+
+// ---------- Ausgabe 3: Seite /ueber ----------
+void sendeUeber() {
+  String seite = "<!DOCTYPE html><html><head>";
+  seite += "<meta charset='utf-8'>";
+  seite += "<meta name='viewport' content='width=device-width'>";
+  seite += "<title>&Uuml;ber diese Box</title></head><body>";
+
+  seite += R"(<h1>&Uuml;ber diese Box</h1>
+  <h2>Steckbrief</h2>
+  <p>Eine unzureichende Regulierung der Temperatur und Luftfeuchtigkeit im Gew&auml;chshaus kann das Wachstum von Obst und Gem&uuml;se beeintr&auml;chtigen. Die Box hilft G&auml;rtnern und Menschen, die im eigenen Garten Obst und Gem&uuml;se anbauen, dabei, die Umgebungsbedingungen zu kontrollieren. Au&szlig;erdem benachrichtigt sie bei kritischen Messwerten, beispielsweise wenn die Luftfeuchtigkeit zu hoch ist und das Fenster ge&ouml;ffnet werden muss. Im Vergleich zu einer Wetterstation aus dem Kaufhaus ist sie kosteng&uuml;nstiger und kann ganz nach pers&ouml;nlichen Bed&uuml;rfnissen programmiert werden.</p>
+  <h2>Ziele</h2>
+  <ul>
+    <li>Temperatur, Luftfeuchtigkeit und Luftdruck messen und anzeigen (mit vorhandener Hardware: C3-Mini, AHT20, BMP280)</li>
+    <li>Warnen, wenn Messwerte zu hoch oder zu niedrig sind (mit zus&auml;tzlichem Code bzw. RGB-LED/Buzzer)</li>
+    <li>Aufzeichnung und Anzeige des Verlaufs der Messwerte (mit zus&auml;tzlichem Code)</li>
+  </ul>
+  <p><a href='/'>Zur&uuml;ck zur Startseite</a></p>)";
+
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
@@ -126,7 +141,7 @@ void sendeSeite() {
 void nimmNachricht() {
   if (server.hasArg("text")) {
     empfangeneNachricht = server.arg("text");
-    menuIndex = 3; // auf Nachrichtenseite springen[span_5](start_span)[span_5](end_span)
+    menuIndex = 3; // auf Nachrichtenseite springen
   }
   server.sendHeader("Location", "/");
   server.send(303);
@@ -152,40 +167,28 @@ void setup() {
   pinMode(TASTER_ROT, INPUT_PULLUP);
 
   display.begin();
-  display.enableUTF8Print(); // für Umlaute auf dem Display[span_6](start_span)[span_6](end_span)
+  display.enableUTF8Print(); // für Umlaute auf dem Display
 
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
   display.setCursor(0, 20);
-  display.print("Verbinde");
+  display.print("Starte WLAN");
   display.sendBuffer();
 
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
   if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");
 
-  // ---------- ins WLAN ----------
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
+  // ---------- eigenes WLAN (Access Point) starten ----------
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("IniK-Box-Buesra", "weihnachtsbox2026"); // Passwort mit mind. 8 Zeichen
   WiFi.setTxPower(WIFI_POWER_8_5dBm);
 
-  Serial.print("Verbinde mit ");
-  Serial.println(WLAN_NAME);
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("Adresse: http://");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("Keine Verbindung - WLAN-Name und Passwort in zugangsdaten.h pruefen");
-  }
+  Serial.print("AP-SSID: IniK-Box-Buesra | IP: http://");
+  Serial.println(WiFi.softAPIP());
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);
+  server.on("/ueber", sendeUeber);
   server.on("/nachricht", HTTP_POST, nimmNachricht);
   server.on("/weiter", handleWeiter);
   server.on("/start", handleStart);
